@@ -4,7 +4,7 @@
 // clock_gettime() and gettimeofday(), which -[NSDate init] and CFAbsoluteTimeGetCurrent() read.
 // Nothing changes until a test calls clockstep_arm(ns). Then the next CLOCK_REALTIME read on the
 // main thread returns the true time, and every later read returns the true time minus ns: the wall
-// clock steps back by ns right after that read, as an NTP or timed correction could step it.
+// clock steps back by ns right after that read.
 //
 // The test finds these functions with dlsym(), so the same test binary runs with and without it.
 

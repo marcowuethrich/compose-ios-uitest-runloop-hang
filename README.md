@@ -5,13 +5,14 @@ On iOS, ui-test's `isOnUiThread()` is `NSRunLoop.currentRunLoop === NSRunLoop.ma
 In Kotlin/Native each read of these properties returns a new Kotlin wrapper, so `===` is false even
 on the main thread. So `runOnUiThread` never runs its action directly: it queues it with
 `performBlock` and runs one `NSRunLoop.runMode(NSDefaultRunLoopMode, NSDate.new())`, and these calls
-nest three deep in every `waitForIdle()` frame. If the wall clock reads a few microseconds earlier
-inside `runMode` than in the `NSDate.new()` just before it, the middle run waits with no timeout, the
-nested run takes its only wake-up, and the main thread blocks forever.
+nest three deep in every `waitForIdle()` frame. If the wall clock reads at least 1 µs earlier inside
+`runMode` than in the `NSDate.new()` just before it, the middle run waits with no timeout, the
+nested run can take its only wake-up, and then the main thread blocks forever.
 
-This repository shows both parts, the nesting and the hang, on the Mac itself (`macosArm64`, no
-simulator needed). ui-test's run loop code is in `darwinMain`, the same on iOS and macOS; the hang
-was first seen in a `runComposeUiTest` test on an iOS simulator.
+This repository shows both parts on the Mac itself (`macosArm64`, no simulator needed): the
+nesting, and the hang once the wall clock is stepped back on purpose. ui-test's run loop code is in
+`darwinMain`, the same on iOS and macOS; the hang was first seen in a `runComposeUiTest` test on an
+iOS simulator.
 
 Issue: [CMP-XXXXX](https://youtrack.jetbrains.com/issue/CMP-XXXXX).
 
@@ -67,8 +68,9 @@ anything still running after 60 s. Options:
   the main thread. The interposer reports which function made that read and the next one:
   `-[__NSPlaceholderDate init]` (the `NSDate.new()` of the render loop's `runOnUiThread`), then
   `CFAbsoluteTimeGetCurrent` (inside `runMode:beforeDate:`). So the render loop's `runMode` gets a
-  deadline 5 µs in the future. This is the inferred trigger (see below), placed where the hang was
-  seen. Without the interposer the test finds nothing to arm and the wall clock is left alone.
+  deadline a few µs in the future (4 µs in the output below). This is the inferred trigger (see
+  below), placed where the hang was seen. Without the interposer the test finds nothing to arm and
+  the wall clock is left alone.
 * The watchdog is a background thread. When no new run of the main run loop starts for 2 s, it prints
   the main thread's stack (from `/usr/bin/sample`), then calls `CFRunLoopWakeUp(CFRunLoopGetMain())`
   once. That one wake-up unblocks the main thread: it was waiting for a wake-up that never came,
@@ -78,9 +80,9 @@ anything still running after 60 s. Options:
 
 The work per frame matters. Measured with 5 runs of run 4 each, on a Mac busy with other builds:
 with no frame work (120 frames in about 100 ms) 3 of 5 runs hung; with 200 µs, 1 ms and 4 ms of
-work per frame all 5 hung. Our reading of CoreFoundation: the deadline timer's wake-up has to arrive
-while level 2's block still runs, so that the nested level 3 run takes it. A near-empty frame can
-end before the timer fires, and then level 2 gets its wake-up and returns.
+work per frame all 5 hung. Our reading of CoreFoundation: the deadline timer has to fire before the
+nested level 3 run has finished, so that level 3 takes its wake-up. A near-empty frame can end
+before the timer fires, and then level 2 gets its wake-up and returns.
 
 ## Observed output
 
@@ -182,22 +184,25 @@ Each level is `performBlock` plus one `runMode(NSDefaultRunLoopMode, NSDate.new(
 `runMode:beforeDate:` turns the date into `seconds = date - CFAbsoluteTimeGetCurrent()`. With
 `seconds <= 0` the run is a poll. With `seconds > 0` the run decides once, on entry, to wait with no
 timeout, and relies on a one-shot timer that calls `CFRunLoopWakeUp` at the deadline. If that timer
-fires while a nested run of the same run loop is active (level 3 inside level 2's block), the nested
-run takes or drops that single wake-up. The outer run then waits in `mach_msg` with no timeout, and
-in a test process nothing else wakes the main run loop. This is CoreFoundation's long-standing
-design; the open-source `CFRunLoop.c` works the same way.
+fires before the nested level 3 run inside level 2's block has finished, level 3 takes or drops that
+single wake-up. The outer run then waits in `mach_msg` with no timeout. In the hung test process
+nothing else woke the main run loop. This is CoreFoundation's long-standing design; the open-source
+`CFRunLoop.c` works the same way.
 
 What is observed and what is inferred:
 
 * Observed: in the hung iOS simulator test, all 162 samples of the main thread were the same:
-  stuck in level 2's `runMode`, inside level 1's block, in a `mach_msg` wait with no timeout
-  (receive options without `MACH_RCV_TIMEOUT`, timeout `0xffffffff`). In this CoreFoundation that
-  happens only with `seconds > 0`.
-* Inferred, not observed: `-[NSDate init]` and `CFAbsoluteTimeGetCurrent()` compute the time from
-  `clock_gettime(CLOCK_REALTIME)` with the same formula. So `seconds > 0` needs the wall clock to read
-  at least 1 µs earlier inside `runMode` than in `NSDate.new()` a few µs before. We could not catch
-  such a backward read on the host. This repository injects one (run 4) to show what follows: the
-  same nesting then blocks at level 2, with the stack of the hung simulator test.
+  stuck in level 2's `runMode`, inside level 1's block, in `mach_msg`. The crash report shows that
+  this wait had no timeout (receive options without `MACH_RCV_TIMEOUT`, timeout `0xffffffff`). In
+  this CoreFoundation that happens only with `seconds > 0`.
+* Inferred, not observed in the hung run: `NSDate.new()` (`-[__NSPlaceholderDate init]`) and
+  `CFAbsoluteTimeGetCurrent()` compute the time from `clock_gettime(CLOCK_REALTIME)` with the same
+  formula. So `seconds > 0` needs the wall clock to read at least 1 µs earlier inside `runMode` than
+  in `NSDate.new()` a few µs before. On the Mac that ran the hung simulator (in macOS, not in the
+  simulator), a probe that calls `NSDate.new()` and then `CFAbsoluteTimeGetCurrent()` in a loop
+  caught this once in about 300 million pairs: the second read was 34 µs earlier. Other runs, about
+  590 million pairs, caught none. This repository injects such a read (run 4) to show what follows:
+  the same nesting then blocks at level 2, with the same frames as the hung simulator test.
 
 Independent of the hang, `isOnUiThread()` being false on the main thread is wrong by itself:
 `SkikoComposeUiTest.setContent` also always takes its "not on the UI thread" branch because of it.
@@ -213,8 +218,8 @@ Proposed fix: [PR placeholder](https://github.com/JetBrains/compose-multiplatfor
 
 Today every `runOnUiThread` on the main thread also runs one main run loop pass, and that pass runs
 work queued on the main dispatch queue (where `Dispatchers.Main` sends work). Running the action
-directly drops that pass; if `waitForIdle` should keep draining main-queue work, it needs an explicit
-pass as in 2.
+directly drops that pass, and `setContent` on the main thread then skips its `waitForIdle()`. If
+`waitForIdle` should keep draining main-queue work, it needs an explicit pass as in 2.
 
 ## Environment
 

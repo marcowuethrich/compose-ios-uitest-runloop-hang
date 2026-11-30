@@ -48,8 +48,8 @@ class RunLoopHangTest {
     }
 
     /**
-     * The hang: if the wall clock reads a few microseconds earlier inside the render loop's
-     * NSRunLoop.runMode than in the NSDate.new() just before it, waitForIdle() blocks the main
+     * The hang: if the wall clock reads at least 1 microsecond earlier inside the render loop's
+     * NSRunLoop.runMode than in the NSDate.new() just before it, waitForIdle() can block the main
      * thread for good. Without the clockstep interposer the wall clock is left alone and this passes.
      */
     @Test
