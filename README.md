@@ -35,8 +35,10 @@ Needs a Mac with Apple silicon, the Xcode command line tools (`clang`) and a JDK
 ```
 
 It builds both binaries with Gradle, builds the clock interposer with `clang`, runs the four checks
-and prints a summary. It exits 1 when the bug shows, 0 when it does not. Nothing hangs: every check
-has its own watchdog (2 to 3 s), and `run.sh` kills anything still running after 60 s. Options:
+and prints a summary. It exits 1 when one of the ui-test runs (2 to 4) fails, 0 when all three pass.
+Run 1 copies ui-test's code instead of using it, so it fails with every version and does not count.
+Nothing hangs: every check has its own watchdog, which acts after 2 to 5 s, and `run.sh` kills
+anything still running after 60 s. Options:
 
 * `COMPOSE_VERSION=1.13.0-rc01 ./run.sh`: another Compose Multiplatform version (Maven Central, the
   JetBrains dev repository or Maven Local, for a fix built with `publishToMavenLocal`).

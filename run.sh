@@ -4,7 +4,8 @@
 #   2. the ui-test check: does runOnUiThread run its action directly on the main thread?
 #   3. waitForIdle() with the real wall clock,
 #   4. the same waitForIdle() test with the clockstep interposer (steps the wall clock back 5 us once).
-# Exits 1 when the bug shows (1, 2 and 4 fail on Compose Multiplatform 1.12.1), 0 when it does not.
+# Exits 1 when the bug shows (2 and 4 fail on Compose Multiplatform 1.12.1), 0 when it does not.
+# Run 1 copies ui-test's code instead of using it, so it fails with every version and is not counted.
 #   ./run.sh                  build and run
 #   SKIP_BUILD=1 ./run.sh     run the binaries already built
 #   COMPOSE_VERSION=1.13.0-rc01 ./run.sh    another Compose Multiplatform version
@@ -65,8 +66,9 @@ run "4. ui-test: waitForIdle() when the wall clock steps back ${CLOCKSTEP_US:-5}
 echo
 echo "=== Summary"
 printf '%s\n' "${results[@]}"
-if [[ "${results[*]}" == *FAIL* ]]; then
+# The verdict comes from the ui-test runs 2 to 4 only (see the top).
+if [[ "${results[*]:1}" == *FAIL* ]]; then
   echo "The bug shows."
   exit 1
 fi
-echo "The bug does not show."
+echo "The bug does not show in ui-test (run 1 copies the old code, so it fails with every version)."
