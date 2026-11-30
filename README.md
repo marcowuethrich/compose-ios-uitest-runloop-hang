@@ -27,7 +27,8 @@ iOS simulator.
 
 ## Run it
 
-Needs a Mac with Apple silicon, the Xcode command line tools (`clang`) and a JDK 17 or newer.
+Needs a Mac with Apple silicon, Xcode (Kotlin/Native links with it; it also brings `clang`) and a
+JDK 17 or newer.
 
 ```bash
 ./run.sh
