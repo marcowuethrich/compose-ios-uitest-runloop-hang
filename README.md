@@ -76,11 +76,17 @@ anything still running after 60 s. Options:
   would end the process with exit code 2. Without such a wake-up the test stays blocked:
   `testTimeout` cannot end it, because its timer runs on the blocked thread.
 
-The work per frame matters. Measured with 5 runs of run 4 each, on a Mac busy with other builds:
-with no frame work (120 frames in about 100 ms) 3 of 5 runs hung; with 200 µs, 1 ms and 4 ms of
-work per frame all 5 hung. Our reading of CoreFoundation: the deadline timer has to fire before the
-nested level 3 run has finished, so that level 3 takes its wake-up. A near-empty frame can end
-before the timer fires, and then level 2 gets its wake-up and returns.
+The work per frame can matter. Measured with 5 runs of run 4 each, on a Mac busy with other builds:
+with no frame work (120 frames in about 100 ms) 3 of 5 runs hung in one series and 5 of 5 in a
+later one; with 200 µs, 1 ms and 4 ms of work per frame all 5 hung, apart from the case below. Our
+reading of CoreFoundation: the deadline timer has to fire before the nested level 3 run has
+finished, so that level 3 takes its wake-up. A near-empty frame can end before the timer fires, and
+then level 2 gets its wake-up and returns.
+
+Run 4 also passes when the main thread is paused between the two reads for longer than the step.
+The interposer then reports the next read as later, not earlier (159 µs after, in one run on a busy
+Mac), the deadline has already passed, and `runMode` polls. A larger `CLOCKSTEP_US` makes this
+rarer.
 
 ## Observed output
 
