@@ -22,7 +22,7 @@ fun main() {
     }
     // advanceScheduler (level 1) -> render loop (level 2) -> redraw (level 3)
     runOnUiThreadLike(NSDate()) {
-        runOnUiThreadLike(NSDate.dateWithTimeIntervalSinceNow(1e-4)) {
+        runOnUiThreadLike(NSDate.dateWithTimeIntervalSinceNow(1e-3)) {
             usleep(20_000u) // performFrame
             runOnUiThreadLike(NSDate()) { }
         }

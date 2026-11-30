@@ -52,7 +52,7 @@ anything still running after 60 s. Options:
 
 * [`snippet/src/macosMain/kotlin/repro.kt`](snippet/src/macosMain/kotlin/repro.kt) is the code in
   the issue. It copies `isOnUiThread()` and the shape of `runOnUiThread`, and gives level 2 a
-  deadline 100 µs in the future to stand in for the backward clock read. A `dispatch_after` on a
+  deadline 1 ms in the future to stand in for the backward clock read. A `dispatch_after` on a
   background queue ends it after 3 s.
 * [`RunLoopHangTest.kt`](src/macosTest/kotlin/RunLoopHangTest.kt) uses the published
   `org.jetbrains.compose.ui:ui-test` and `androidx.compose.ui.test.v2.runComposeUiTest`. To see the
