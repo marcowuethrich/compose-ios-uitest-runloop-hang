@@ -9,7 +9,7 @@ dependencyResolutionManagement {
         mavenCentral()
         google()
         // For COMPOSE_VERSION set to a dev build, or to a local build published with publishToMavenLocal.
-        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+        maven("https://packages.jetbrains.team/maven/p/cmp/dev")
         mavenLocal()
     }
 }
