@@ -14,8 +14,6 @@ nesting, and the hang once the wall clock is stepped back on purpose. ui-test's 
 `darwinMain`, the same on iOS and macOS; the hang was first seen in a `runComposeUiTest` test on an
 iOS simulator.
 
-Issue: [CMP-XXXXX](https://youtrack.jetbrains.com/issue/CMP-XXXXX).
-
 ## Result
 
 `./run.sh` runs four checks. Same results with Compose Multiplatform 1.12.1 and 1.13.0-rc01:
@@ -208,8 +206,6 @@ Independent of the hang, `isOnUiThread()` being false on the main thread is wron
 `SkikoComposeUiTest.setContent` also always takes its "not on the UI thread" branch because of it.
 
 ## Fix
-
-Proposed fix: [PR placeholder](https://github.com/JetBrains/compose-multiplatform-core/pulls).
 
 1. `isOnUiThread()`: `NSThread.isMainThread`, as other Compose Multiplatform iOS code does.
 2. Where ui-test wants one pass of the main run loop, pass `NSDate.distantPast` (or call
