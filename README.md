@@ -14,7 +14,7 @@ nesting, and the hang once the wall clock is stepped back on purpose. ui-test's 
 `darwinMain`, the same on iOS and macOS; the hang was first seen in a `runComposeUiTest` test on an
 iOS simulator.
 
-Issue: [CMP-11204](https://youtrack.jetbrains.com/issue/CMP-11204). Fix: [compose-multiplatform-core#3682](https://github.com/JetBrains/compose-multiplatform-core/pull/3682).
+Issue: [CMP-11205](https://youtrack.jetbrains.com/issue/CMP-11205). Fix: [compose-multiplatform-core#3682](https://github.com/JetBrains/compose-multiplatform-core/pull/3682).
 
 ## Result
 
